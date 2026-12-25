@@ -208,6 +208,7 @@ func main() {
 			admin.GET("/mailboxes/:id/emails", adminMailH.Emails)
 			admin.GET("/mailboxes/:id/emails/:email_id", adminMailH.Email)
 			admin.DELETE("/mailboxes/:id", adminMailH.Delete)
+			admin.DELETE("/mailboxes", adminMailH.DeleteByDomain)
 
 			// 系统设置管理
 			admin.GET("/settings", settingH.AdminGetAll)

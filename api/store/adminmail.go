@@ -47,21 +47,22 @@ func (s *Store) AdminListEmails(ctx context.Context, mailboxID uuid.UUID, msg st
 }
 
 // AdminListMailboxes liệt kê hộp thư còn hạn của mọi tài khoản, mới nhất trước.
-func (s *Store) AdminListMailboxes(ctx context.Context, q, msg string, page, size int) ([]AdminMailbox, int, error) {
+func (s *Store) AdminListMailboxes(ctx context.Context, q, msg string, domainID, page, size int) ([]AdminMailbox, int, error) {
 	pattern, content := likePattern(q), likePattern(msg)
 	from := ` FROM mailboxes m JOIN accounts a ON a.id = m.account_id
 		WHERE m.expires_at > NOW() AND (m.full_address ILIKE $1 OR a.username ILIKE $1)
-		AND ($2 = '%%' OR EXISTS (SELECT 1 FROM emails e WHERE e.mailbox_id = m.id AND ` + emailMatches("$2") + `))`
+		AND ($2 = '%%' OR EXISTS (SELECT 1 FROM emails e WHERE e.mailbox_id = m.id AND ` + emailMatches("$2") + `))
+		AND ($3 = 0 OR m.domain_id = $3)`
 
 	var total int
-	if err := s.pool.QueryRow(ctx, `SELECT COUNT(*)`+from, pattern, content).Scan(&total); err != nil {
+	if err := s.pool.QueryRow(ctx, `SELECT COUNT(*)`+from, pattern, content, domainID).Scan(&total); err != nil {
 		return nil, 0, err
 	}
 	rows, err := s.pool.Query(ctx,
 		`SELECT m.id, m.full_address, a.username, m.created_at, m.expires_at,
 		        (SELECT COUNT(*) FROM emails e WHERE e.mailbox_id = m.id)::INT`+from+
-			` ORDER BY m.created_at DESC, m.id LIMIT $3 OFFSET $4`,
-		pattern, content, size, (page-1)*size)
+			` ORDER BY m.created_at DESC, m.id LIMIT $4 OFFSET $5`,
+		pattern, content, domainID, size, (page-1)*size)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -82,4 +83,14 @@ func (s *Store) AdminDeleteMailbox(ctx context.Context, mailboxID uuid.UUID) err
 		return pgx.ErrNoRows
 	}
 	return nil
+}
+
+// AdminDeleteDomainMailboxes xóa mọi hộp thư của một tên miền, kể cả hộp đã hết
+// hạn chưa được dọn (chúng cũng chặn việc xóa tên miền).
+func (s *Store) AdminDeleteDomainMailboxes(ctx context.Context, domainID int) (int64, error) {
+	tag, err := s.pool.Exec(ctx, `DELETE FROM mailboxes WHERE domain_id = $1`, domainID)
+	if err != nil {
+		return 0, err
+	}
+	return tag.RowsAffected(), nil
 }

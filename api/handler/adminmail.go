@@ -33,13 +33,21 @@ func searchTerm(c *gin.Context, key string) string {
 	return strings.ToValidUTF8(v, "")
 }
 
-// GET /api/admin/mailboxes?q=&msg=&page=
+// GET /api/admin/mailboxes?q=&msg=&domain_id=&page=
 func (h *AdminMailHandler) List(c *gin.Context) {
 	page, _ := strconv.Atoi(c.Query("page"))
 	if page < 1 || page > 100000 {
 		page = 1
 	}
-	list, total, err := h.store.AdminListMailboxes(c.Request.Context(), searchTerm(c, "q"), searchTerm(c, "msg"), page, adminMailPageSize)
+	domainID := 0
+	if raw := c.Query("domain_id"); raw != "" {
+		var ok bool
+		if domainID, ok = parseDomainID(raw); !ok {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Tên miền không hợp lệ"})
+			return
+		}
+	}
+	list, total, err := h.store.AdminListMailboxes(c.Request.Context(), searchTerm(c, "q"), searchTerm(c, "msg"), domainID, page, adminMailPageSize)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Không tải được danh sách hộp thư"})
 		return
@@ -96,4 +104,26 @@ func (h *AdminMailHandler) Delete(c *gin.Context) {
 		return
 	}
 	c.Status(http.StatusNoContent)
+}
+
+// parseDomainID chỉ nhận số nguyên dương trong phạm vi cột INT.
+func parseDomainID(raw string) (int, bool) {
+	n, err := strconv.ParseInt(raw, 10, 32)
+	return int(n), err == nil && n > 0
+}
+
+// DELETE /api/admin/mailboxes?domain_id= - xóa hàng loạt hộp thư của một tên miền.
+// Bắt buộc có domain_id để không bao giờ xóa nhầm toàn bộ hệ thống.
+func (h *AdminMailHandler) DeleteByDomain(c *gin.Context) {
+	domainID, ok := parseDomainID(c.Query("domain_id"))
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Hãy chọn tên miền"})
+		return
+	}
+	deleted, err := h.store.AdminDeleteDomainMailboxes(c.Request.Context(), domainID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Không xóa được hộp thư"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"deleted": deleted})
 }

@@ -14,6 +14,9 @@ const page = ref(1)
 const size = ref(50)
 const q = ref('')
 const msg = ref('') // lọc theo nội dung thư
+const domains = ref([])
+const domainId = ref('')
+const deleting = ref(false)
 const loading = ref(false)
 const error = ref('')
 const box = ref(null) // hộp thư đang mở
@@ -41,7 +44,7 @@ async function load(p = page.value) {
   const mine = ++seq
   loading.value = true
   try {
-    const d = await call(`?page=${p}&q=${encodeURIComponent(q.value.trim())}&msg=${encodeURIComponent(msg.value.trim())}`)
+    const d = await call(`?page=${p}&q=${encodeURIComponent(q.value.trim())}&msg=${encodeURIComponent(msg.value.trim())}&domain_id=${domainId.value}`)
     if (mine !== seq) return
     rows.value = d.data || []
     total.value = d.total
@@ -54,6 +57,41 @@ async function load(p = page.value) {
     if (mine === seq) error.value = e.message
   } finally {
     if (mine === seq) loading.value = false
+  }
+}
+
+async function loadDomains() {
+  try {
+    const res = await fetch('/api/domains', { headers: { Authorization: `Bearer ${session.apiKey}` } })
+    const data = await res.json()
+    domains.value = (Array.isArray(data) ? data : data.domains) || []
+  } catch { /* không có danh sách thì chỉ mất bộ lọc */ }
+}
+
+async function removeDomain() {
+  const d = domains.value.find(x => x.id === domainId.value)
+  if (!d || deleting.value) return
+  const name = d.base_domain || d.domain
+  deleting.value = true
+  try {
+    // đếm lại không kèm từ khóa: nút này xóa cả tên miền, không chỉ phần đang lọc
+    const all = await call(`?domain_id=${d.id}`)
+    const ok = await confirm({
+      title: 'Xóa hàng loạt',
+      message: `Xóa TẤT CẢ hộp thư của ${name}?`,
+      detail: `Hiện có ${all.total} hộp thư còn hạn. Mọi hộp và thư của tên miền này sẽ mất, không khôi phục được. Ô tìm kiếm không giới hạn phạm vi xóa.`,
+      confirmText: 'Xóa tất cả',
+      danger: true,
+    })
+    if (!ok) return
+    const res = await call(`?domain_id=${d.id}`, 'DELETE')
+    toast.success(`Đã xóa ${res.deleted} hộp thư của ${name}`)
+    box.value = null
+    await load(1)
+  } catch (e) {
+    toast.error(e.message)
+  } finally {
+    deleting.value = false
   }
 }
 
@@ -108,7 +146,7 @@ async function remove(m) {
   }
 }
 
-onMounted(() => load(1))
+onMounted(() => { loadDomains(); load(1) })
 onBeforeUnmount(() => clearTimeout(debounce))
 </script>
 
@@ -123,6 +161,13 @@ onBeforeUnmount(() => clearTimeout(debounce))
 
   <input v-model="q" class="inp search" type="search" placeholder="Tìm theo địa chỉ hoặc tài khoản" aria-label="Tìm hộp thư" @input="search">
   <input v-model="msg" class="inp search" type="search" placeholder="Lọc theo nội dung thư: tiêu đề, người gửi, mã…" aria-label="Lọc theo nội dung thư" @input="search">
+  <select v-model="domainId" class="inp search" aria-label="Lọc theo tên miền" @change="load(1)">
+    <option value="">Mọi tên miền</option>
+    <option v-for="d in domains" :key="d.id" :value="d.id">{{ d.base_domain || d.domain }}</option>
+  </select>
+  <button v-if="domainId" type="button" class="btn btn-secondary bulk" :disabled="deleting" @click="removeDomain">
+    <Trash2 aria-hidden="true" />Xóa tất cả hộp thư của tên miền này
+  </button>
   <p v-if="error" class="err-t" role="alert">{{ error }}</p>
 
   <section class="card">
@@ -176,6 +221,7 @@ onBeforeUnmount(() => clearTimeout(debounce))
 
 <style scoped>
 .search { max-width: 360px; margin: 0 12px 12px 0; }
+.bulk { margin-bottom: 12px; color: #c0392b; }
 .pad { padding: 20px; }
 .link { border: 0; background: none; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; text-align: left; }
 .mails { display: flex; flex-direction: column; max-height: 180px; overflow-y: auto; margin-bottom: 12px; }
