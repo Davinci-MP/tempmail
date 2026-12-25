@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { Check, Copy, Inbox, Mail, MailOpen, Shuffle, Trash2, X, ArrowRight } from '@lucide/vue'
 import { copyText } from '../composables/feedback'
 import { extractOtp, htmlToText } from '../utils/otp'
 
@@ -142,6 +143,17 @@ async function loadStats() {
   } catch { /* thống kê không bắt buộc */ }
 }
 
+const copied = ref('')
+let copiedTimer = null
+async function copy(text, message, key) {
+  if (!(await copyText(text, message))) return
+  copied.value = key
+  clearTimeout(copiedTimer)
+  copiedTimer = setTimeout(() => { copied.value = '' }, 1500)
+}
+const initial = sender => (String(sender || '').replace(/^[^\p{L}\p{N}]+/u, '')[0] || '?').toUpperCase()
+const hue = sender => [...String(sender || '')].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7)
+
 const num = n => Number(n || 0).toLocaleString('en-US')
 const when = d => new Date(d).toLocaleString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' })
 
@@ -161,95 +173,169 @@ onBeforeUnmount(() => clearInterval(timer))
 </script>
 
 <template>
-  <main id="main" class="quick">
-    <section v-if="days.length" aria-label="Thống kê">
-      <div class="box api"><span>API hôm nay</span><b>{{ num(days[0].api) }}</b></div>
-      <div class="days">
-        <div v-for="d in days" :key="d.date" class="box day">
-          <strong>{{ d.date }}</strong>
+  <main id="main" class="q">
+    <div class="wrap">
+      <header class="top">
+        <div class="brand"><span class="logo"><Mail aria-hidden="true" /></span>VexTech <em>Mail</em></div>
+        <span class="live"><i />Tự cập nhật</span>
+      </header>
+
+      <section class="hero">
+        <h1>Hộp thư tạm thời</h1>
+        <p>Tạo địa chỉ trong một giây, nhận mã xác thực ngay tại đây.</p>
+        <form class="compose" @submit.prevent="load">
+          <input v-model="input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ten-cua-ban" aria-label="Địa chỉ email">
+          <button type="submit" class="btn2 go" :disabled="busy">Load <ArrowRight aria-hidden="true" /></button>
+        </form>
+        <div class="actions">
+          <button type="button" class="btn2" :disabled="!address" @click="copy(address, 'Đã sao chép địa chỉ', 'addr')">
+            <component :is="copied === 'addr' ? Check : Copy" aria-hidden="true" />Copy
+          </button>
+          <button type="button" class="btn2" :disabled="busy" @click="random"><Shuffle aria-hidden="true" />Random</button>
+        </div>
+        <p v-if="error" class="err" role="alert">{{ error }}</p>
+      </section>
+
+      <div class="mail">
+        <section class="panel list" aria-live="polite">
+          <header>
+            <span>Hộp thư <b v-if="emails.length" class="count">{{ emails.length }}</b></span>
+            <button type="button" class="ghost" :disabled="!emails.length" @click="remove()"><Trash2 aria-hidden="true" />Xóa tất cả</button>
+          </header>
+          <div class="scroll">
+            <div v-if="!emails.length" class="empty">
+              <span class="ring"><Inbox aria-hidden="true" /></span>
+              <b>Đang chờ thư đến</b>
+              <small>Thư mới sẽ tự hiện sau vài giây</small>
+            </div>
+            <div v-for="e in emails" :key="e.id" class="item" :class="{ on: e.id === email?.id }">
+              <button type="button" class="open" @click="open(e.id)">
+                <span class="avatar" :style="{ '--h': hue(e.sender) }" aria-hidden="true">{{ initial(e.sender) }}</span>
+                <span class="meta">
+                  <b>{{ e.subject || '(Không có tiêu đề)' }}</b>
+                  <small>{{ e.sender }}</small>
+                  <small>{{ when(e.received_at) }}</small>
+                </span>
+              </button>
+              <button type="button" class="del" aria-label="Xóa thư" title="Xóa thư" @click="remove(e.id)"><X aria-hidden="true" /></button>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel view">
+          <div v-if="!email" class="empty">
+            <span class="ring"><MailOpen aria-hidden="true" /></span>
+            <b>Chưa chọn thư</b>
+            <small>Nội dung thư sẽ hiển thị ở đây</small>
+          </div>
+          <template v-else>
+            <div class="subject">
+              <h2>{{ email.subject || '(Không có tiêu đề)' }}</h2>
+              <small>{{ email.sender }} · {{ when(email.received_at) }}</small>
+            </div>
+            <div v-if="otp" class="otp">
+              <div><small>Mã xác thực</small><b>{{ otp }}</b></div>
+              <button type="button" class="btn2 go" @click="copy(otp, `Đã sao chép mã ${otp}`, 'otp')">
+                <component :is="copied === 'otp' ? Check : Copy" aria-hidden="true" />Copy mã
+              </button>
+            </div>
+            <iframe v-if="srcdoc" :key="email.id" title="Nội dung thư" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" :srcdoc="srcdoc" />
+            <pre v-else>{{ body || '(Thư trống)' }}</pre>
+          </template>
+        </section>
+      </div>
+
+      <section v-if="days.length" class="stats" aria-label="Thống kê">
+        <div class="stat accent"><small>API hôm nay</small><b>{{ num(days[0].api) }}</b><small>lượt gọi</small></div>
+        <div v-for="d in days" :key="d.date" class="stat">
+          <small>{{ d.date }}</small>
           <p><span>Đã nhận</span><b>{{ num(d.received) }}</b></p>
           <p><span>Đã lưu</span><b>{{ num(d.saved) }}</b></p>
         </div>
-      </div>
-      <p class="note right">Múi giờ Asia/Ho_Chi_Minh · cập nhật {{ updatedAt }}</p>
-    </section>
-
-    <form class="box quickbar" @submit.prevent="load">
-      <input v-model="input" class="addr" type="text" autocomplete="off" spellcheck="false" aria-label="Địa chỉ email">
-      <button type="submit" class="b primary" :disabled="busy">Load</button>
-      <button type="button" class="b" :disabled="busy" @click="random">Random</button>
-      <button type="button" class="b" :disabled="!address" @click="copyText(address, 'Đã sao chép địa chỉ')">Copy</button>
-    </form>
-    <p v-if="error" class="err" role="alert">{{ error }}</p>
-
-    <div class="mail">
-      <section class="box list" aria-live="polite">
-        <header>
-          <span>Hộp thư</span>
-          <button type="button" class="b danger" :disabled="!emails.length" @click="remove()">Xóa tất cả</button>
-        </header>
-        <p v-if="!emails.length" class="empty">Đang chờ thư đến…</p>
-        <div v-for="e in emails" :key="e.id" class="item" :class="{ on: e.id === email?.id }">
-          <button type="button" class="open" @click="open(e.id)">
-            <b>{{ e.subject || '(Không có tiêu đề)' }}</b>
-            <span>{{ when(e.received_at) }}</span>
-          </button>
-          <button type="button" class="x" aria-label="Xóa thư" @click="remove(e.id)">×</button>
-        </div>
       </section>
 
-      <section class="box view">
-        <p v-if="!email" class="empty">Chọn một thư để đọc</p>
-        <template v-else>
-          <div v-if="otp" class="otp">
-            <span>Mã xác thực</span>
-            <b>{{ otp }}</b>
-            <button type="button" class="b" @click="copyText(otp, `Đã sao chép mã ${otp}`)">Copy</button>
-          </div>
-          <iframe v-if="srcdoc" :key="email.id" title="Nội dung thư" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" :srcdoc="srcdoc" />
-          <pre v-else>{{ body || '(Thư trống)' }}</pre>
-        </template>
-      </section>
+      <footer>
+        <span>Ai biết địa chỉ đều đọc được thư. Đừng dùng cho tài khoản quan trọng.</span>
+        <span v-if="updatedAt">Asia/Ho_Chi_Minh · cập nhật {{ updatedAt }}</span>
+      </footer>
     </div>
-
-    <p class="note">Ai biết địa chỉ đều đọc được thư. Đừng dùng cho tài khoản quan trọng.</p>
   </main>
 </template>
 
 <style scoped>
-.quick { min-height: 100vh; box-sizing: border-box; padding: 24px max(16px, calc((100% - 1060px) / 2)); background: #0f1014; color: #e8e9ee; display: flex; flex-direction: column; gap: 12px; }
-.box { background: #171922; border: 1px solid #2a2d3a; border-radius: 12px; }
-.api { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; color: #9a9daa; }
-.days { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 10px; }
-.day { padding: 14px 16px; color: #9a9daa; }
-.day p { display: flex; justify-content: space-between; margin: 8px 0 0; }
-.api b, .day p b { color: #00d5a3; font-family: monospace; font-size: 17px; }
-.note { margin: 6px 0 0; font-size: 12px; color: #8b8e9b; }
-.right { text-align: right; }
-.quickbar { display: flex; flex-wrap: wrap; gap: 12px; padding: 20px 24px; }
-.addr { flex: 1 1 260px; min-width: 0; padding: 10px 16px; border-radius: 8px; border: 1px solid #2a2d3a; background: #0f1014; color: inherit; font: 15px monospace; }
-.b { padding: 10px 18px; border-radius: 8px; border: 1px solid #2a2d3a; background: #20232e; color: #e8e9ee; font-weight: 600; cursor: pointer; }
-.b:disabled { opacity: .5; cursor: default; }
-.primary { background: #00d5a3; border-color: #00d5a3; color: #06231b; }
-.danger { padding: 6px 12px; color: #ff6b6b; border-color: #7a3038; background: transparent; }
-.mail { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 16px; margin-top: 8px; }
-.list { overflow: hidden auto; max-height: 560px; min-height: 340px; }
-.list header { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; border-bottom: 1px solid #2a2d3a; color: #9a9daa; font-weight: 600; }
-.item { display: flex; align-items: flex-start; border-bottom: 1px solid #2a2d3a; border-left: 3px solid transparent; }
-.item.on { background: #132f2f; border-left-color: #00d5a3; }
-.open { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
-.open span { font-size: 12px; color: #8b8e9b; }
-.x { border: 0; background: transparent; color: #8b8e9b; font-size: 20px; padding: 8px 12px; cursor: pointer; }
-.view { padding: 24px; display: flex; flex-direction: column; gap: 12px; }
-.empty { padding: 16px; margin: 0; color: #8b8e9b; }
-.otp { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; color: #9a9daa; }
-.otp b { color: #00d5a3; font: 700 28px monospace; letter-spacing: 2px; }
-.err { margin: 0; color: #ff6b6b; }
-iframe { width: 100%; height: 460px; border: 0; background: #fff; }
-pre { margin: 0; padding: 16px; background: #fff; color: #111; white-space: pre-wrap; overflow-wrap: anywhere; }
-@media (max-width: 760px) {
-  .days, .mail { grid-template-columns: 1fr; }
-  .list { min-height: 0; max-height: 320px; }
-  .view { padding: 12px; }
+.q { --bg: #0a0b10; --panel: rgba(22, 24, 34, .82); --line: rgba(255, 255, 255, .08); --text: #eef0f6; --muted: #8c91a6; --a: #2ee6b6; --b: #5b8cff;
+  min-height: 100vh; box-sizing: border-box; padding: 20px 16px 32px; color: var(--text);
+  background: radial-gradient(900px 420px at 50% -80px, rgba(91, 140, 255, .22), transparent 70%), radial-gradient(600px 360px at 85% 10%, rgba(46, 230, 182, .12), transparent 70%), var(--bg); }
+.wrap { max-width: 1080px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+svg { width: 16px; height: 16px; flex: none; }
+button { font: inherit; cursor: pointer; }
+button:disabled { opacity: .45; cursor: default; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--b); outline-offset: 2px; }
+small { font-size: 12px; color: var(--muted); }
+
+.top { display: flex; justify-content: space-between; align-items: center; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; }
+.brand em { font-style: normal; color: var(--a); margin-left: -5px; }
+.logo { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: linear-gradient(135deg, var(--a), var(--b)); color: #07121a; }
+.live { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 99px; font-size: 12px; color: var(--muted); }
+.live i { width: 7px; height: 7px; border-radius: 50%; background: var(--a); box-shadow: 0 0 10px var(--a); }
+
+.hero { text-align: center; padding: 16px 0 4px; }
+.hero h1 { margin: 0; font-size: clamp(26px, 4vw, 38px); letter-spacing: -.5px; color: var(--text); }
+.hero > p { margin: 8px 0 20px; color: var(--muted); }
+.compose { display: flex; gap: 8px; max-width: 640px; margin: 0 auto; padding: 8px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); box-shadow: 0 20px 50px rgba(0, 0, 0, .35); }
+.compose:focus-within { border-color: rgba(91, 140, 255, .6); }
+.compose input { flex: 1; min-width: 0; padding: 0 12px; border: 0; background: transparent; color: var(--text); font: 500 16px ui-monospace, SFMono-Regular, Consolas, monospace; }
+.compose input:focus { outline: none; }
+.actions { display: flex; justify-content: center; gap: 10px; margin-top: 12px; }
+.btn2 { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 0 18px; border: 1px solid var(--line); border-radius: 11px; background: rgba(255, 255, 255, .05); color: var(--text); font-weight: 600; transition: background .15s, transform .15s; }
+.btn2:not(:disabled):hover { background: rgba(255, 255, 255, .11); transform: translateY(-1px); }
+.btn2.go, .btn2.go:not(:disabled):hover { border: 0; color: #06141a; background: linear-gradient(135deg, var(--a), var(--b)); }
+.err { margin: 14px 0 0; color: #ff8080; }
+
+.mail { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 16px; }
+.panel { border: 1px solid var(--line); border-radius: 18px; background: var(--panel); overflow: hidden; min-height: 440px; display: flex; flex-direction: column; }
+.list { max-height: 620px; }
+.list > header { display: flex; justify-content: space-between; align-items: center; padding: 12px 12px 12px 18px; border-bottom: 1px solid var(--line); font-weight: 600; }
+.count { display: inline-block; min-width: 20px; margin-left: 4px; padding: 1px 6px; border-radius: 99px; background: rgba(46, 230, 182, .16); color: var(--a); font-size: 12px; text-align: center; }
+.ghost { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-size: 13px; }
+.ghost:not(:disabled):hover { background: rgba(255, 107, 107, .12); color: #ff8080; }
+.scroll { flex: 1; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+.item { display: flex; align-items: flex-start; border-radius: 12px; border: 1px solid transparent; }
+.item:hover { background: rgba(255, 255, 255, .04); }
+.item.on { background: rgba(91, 140, 255, .13); border-color: rgba(91, 140, 255, .35); }
+.open { flex: 1; min-width: 0; display: flex; gap: 12px; padding: 12px 4px 12px 12px; border: 0; background: transparent; color: inherit; text-align: left; }
+.avatar { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%; font-weight: 700; background: hsl(var(--h) 60% 45% / .28); color: hsl(var(--h) 80% 78%); }
+.meta { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.meta > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.del { display: grid; place-items: center; width: 32px; height: 32px; margin: 8px 6px 0 0; border: 0; border-radius: 8px; background: transparent; color: var(--muted); }
+.del:hover { background: rgba(255, 107, 107, .14); color: #ff8080; }
+.empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 32px 16px; text-align: center; }
+.ring { display: grid; place-items: center; width: 60px; height: 60px; border-radius: 50%; background: rgba(91, 140, 255, .1); color: var(--b); margin-bottom: 4px; }
+.ring svg { width: 26px; height: 26px; }
+
+.view { padding: 0; }
+.subject { padding: 18px 22px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.subject h2 { margin: 0 0 4px; font-size: 19px; color: var(--text); }
+.otp { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin: 16px 16px 0; padding: 14px 18px; border: 1px solid rgba(46, 230, 182, .3); border-radius: 14px; background: rgba(46, 230, 182, .08); }
+.otp div { display: flex; flex-direction: column; }
+.otp b { font: 700 32px ui-monospace, SFMono-Regular, Consolas, monospace; letter-spacing: 5px; color: var(--a); }
+iframe, pre { margin: 16px; border: 0; border-radius: 12px; background: #fff; color: #141620; }
+iframe { width: calc(100% - 32px); flex: 1; min-height: 420px; }
+pre { padding: 18px; white-space: pre-wrap; overflow-wrap: anywhere; font-family: inherit; }
+
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.stat { padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); display: flex; flex-direction: column; gap: 4px; }
+.stat p { display: flex; justify-content: space-between; margin: 0; font-size: 13px; color: var(--muted); }
+.stat p b { color: var(--text); font-variant-numeric: tabular-nums; }
+.stat.accent > b { font-size: 26px; color: var(--a); font-variant-numeric: tabular-nums; }
+footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); }
+
+@media (max-width: 820px) {
+  .mail { grid-template-columns: 1fr; }
+  .panel { min-height: 300px; }
+  .list { max-height: 380px; }
+  .stats { grid-template-columns: 1fr 1fr; }
 }
+@media (prefers-reduced-motion: reduce) { .btn2 { transition: none; } }
 </style>
