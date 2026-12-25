@@ -33,18 +33,26 @@ func (h *QuickHandler) Create(c *gin.Context) {
 		return
 	}
 
+	// Ưu tiên tên miền đơn (a@domain). Nếu chỉ có wildcard thì dùng tên miền con (a@xyz.domain).
 	var domain *model.Domain
 	if name, err := h.store.GetSetting(ctx, "default_domain"); err == nil && strings.TrimSpace(name) != "" {
-		if d, err := h.store.GetDomainByName(ctx, name); err == nil && d.IsActive && d.SupportsSingle {
+		if d, err := h.store.GetDomainByName(ctx, name); err == nil && d.IsActive {
 			domain = d
 		}
 	}
 	if domain == nil {
 		domain, err = h.store.GetRandomActiveDomainByCapability(ctx, store.DomainCapabilitySingle)
 		if err != nil {
+			domain, err = h.store.GetRandomActiveDomainByCapability(ctx, store.DomainCapabilityWildcard)
+		}
+		if err != nil {
 			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Chưa có tên miền nào hoạt động"})
 			return
 		}
+	}
+	host := domain.BaseDomain
+	if !domain.SupportsSingle {
+		host = store.GenerateRandomAddress()[:6] + "." + host
 	}
 
 	ttl := 30
@@ -56,7 +64,7 @@ func (h *QuickHandler) Create(c *gin.Context) {
 
 	// Phần tên 16 ký tự ngẫu nhiên để không đoán được địa chỉ.
 	local := (store.GenerateRandomAddress() + store.GenerateRandomAddress())[:16]
-	mailbox, err := h.store.CreateMailboxWithLimit(ctx, guest, local, domain.ID, local+"@"+domain.BaseDomain, ttl, quickMaxActive)
+	mailbox, err := h.store.CreateMailboxWithLimit(ctx, guest, local, domain.ID, local+"@"+host, ttl, quickMaxActive)
 	if errors.Is(err, store.ErrMailboxLimitReached) {
 		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "Hệ thống đang đầy, vui lòng thử lại sau"})
 		return
