@@ -43,3 +43,9 @@ func (s *Store) QuickMailbox(ctx context.Context, fullAddress string) (*model.Ma
 	}
 	return &m, nil
 }
+
+// DeleteMailboxEmails xóa toàn bộ thư của một hộp thư, giữ lại địa chỉ.
+func (s *Store) DeleteMailboxEmails(ctx context.Context, mailboxID uuid.UUID) error {
+	_, err := s.pool.Exec(ctx, `DELETE FROM emails WHERE mailbox_id = $1`, mailboxID)
+	return err
+}

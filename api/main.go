@@ -110,6 +110,9 @@ func main() {
 		MaxAge:        12 * time.Hour,
 	}))
 
+	quickStats := handler.NewQuickStats(rdb)
+	r.Use(quickStats.CountAPI())
+
 	// 健康检查（无需认证）
 	r.GET("/health", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"status": "ok", "time": time.Now().Unix()})
@@ -140,6 +143,9 @@ func main() {
 		quickRead := middleware.RateLimitByIP(rdb, "quick-read", 120, 60)
 		public.GET("/quick/emails", quickRead, quickH.List)
 		public.GET("/quick/emails/:id", quickRead, quickH.Get)
+		public.DELETE("/quick/emails", quickRead, quickH.DeleteAll)
+		public.DELETE("/quick/emails/:id", quickRead, quickH.Delete)
+		public.GET("/quick/stats", middleware.RateLimitByIP(rdb, "quick-stats", 30, 60), quickStats.Get)
 		public.GET("/auth/linuxdo", linuxDOH.Start)
 		public.GET("/auth/linuxdo/callback", linuxDOH.Callback)
 		public.GET("/auth/github", gitHubH.Start)
@@ -257,6 +263,10 @@ func main() {
 				c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 				return
 			}
+			quickStats.Add(c.Request.Context(), "received", 1)
+			if delivery.Delivered {
+				quickStats.Add(c.Request.Context(), "saved", 1)
+			}
 			if !delivery.Delivered {
 				// 邮箱不存在，静默丢弃。
 				c.JSON(http.StatusOK, gin.H{"status": "discarded", "reason": "unknown recipient"})
@@ -291,6 +301,15 @@ func main() {
 				c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error(), "recipient": ""})
 				return
 			}
+
+			saved := 0
+			for _, d := range deliveries {
+				if d.Delivered {
+					saved++
+				}
+			}
+			quickStats.Add(c.Request.Context(), "received", len(deliveries))
+			quickStats.Add(c.Request.Context(), "saved", saved)
 
 			results := make([]gin.H, 0, len(deliveries))
 			for _, delivery := range deliveries {
