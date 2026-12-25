@@ -202,6 +202,13 @@ func main() {
 			admin.PUT("/domains/:id/toggle", domainH.Toggle)
 			admin.GET("/domains/:id/status", domainH.GetStatus)
 
+			// Xem và xóa hộp thư của mọi người
+			adminMailH := handler.NewAdminMailHandler(db)
+			admin.GET("/mailboxes", adminMailH.List)
+			admin.GET("/mailboxes/:id/emails", adminMailH.Emails)
+			admin.GET("/mailboxes/:id/emails/:email_id", adminMailH.Email)
+			admin.DELETE("/mailboxes/:id", adminMailH.Delete)
+
 			// 系统设置管理
 			admin.GET("/settings", settingH.AdminGetAll)
 			admin.PUT("/settings", settingH.AdminUpdate)

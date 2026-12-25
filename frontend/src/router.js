@@ -50,6 +50,12 @@ const panel = routes.find(r => r.path === '/')
 panel.path = '/admin'
 panel.children.forEach(r => { r.path = r.path.replace(/^admin\//, 'system/') })
 routes.find(r => r.name === 'login').path = '/admin/login'
+panel.children.push({
+  path: 'system/mailboxes',
+  name: 'admin-mailboxes',
+  component: () => import('./views/admin/AllMailboxesView.vue'),
+  meta: { title: 'Tất cả hộp thư', admin: true, wide: true },
+})
 routes.unshift({ path: '/', name: 'quick', component: () => import('./views/QuickView.vue'), meta: { public: true, title: 'Nhận mail nhanh' } })
 routes.push(
   { path: '/login', redirect: to => ({ path: '/admin/login', query: to.query }) },

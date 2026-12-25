@@ -9,6 +9,7 @@ import { useSession } from '../../stores/session'
 import { useTheme } from '../../stores/theme'
 import { mailboxBus } from '../../composables/mailboxBus'
 import CreateMailboxModal from '../mail/CreateMailboxModal.vue'
+import { Mails } from '@lucide/vue'
 
 const session = useSession()
 const theme = useTheme()
@@ -35,6 +36,9 @@ function isActive(item) {
   const names = item.match || [item.to.name]
   return names.includes(route.name)
 }
+
+// thêm sau mảng adminNav để không đụng các nhãn đã dịch
+adminNav.splice(1, 0, { to: { name: 'admin-mailboxes' }, label: 'Tất cả hộp thư', icon: Mails })
 
 const themeChoice = computed(() => (theme.mode === 'auto' ? 'auto' : theme.theme))
 const themes = [
