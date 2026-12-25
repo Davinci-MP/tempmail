@@ -63,6 +63,7 @@ func (h *QuickHandler) Create(c *gin.Context) {
 	ctx := c.Request.Context()
 	var req struct {
 		Address string `json:"address"`
+		Domain  string `json:"domain"` // tên miền được chọn khi tạo ngẫu nhiên
 	}
 	_ = c.ShouldBindJSON(&req) // không có body = địa chỉ ngẫu nhiên
 	address := strings.ToLower(strings.TrimSpace(req.Address))
@@ -82,8 +83,16 @@ func (h *QuickHandler) Create(c *gin.Context) {
 			return
 		}
 	} else {
+		if want := strings.ToLower(strings.TrimSpace(req.Domain)); want != "" {
+			d, err := h.store.GetDomainByName(ctx, want)
+			if err != nil || !d.IsActive || d.BaseDomain != want {
+				c.JSON(http.StatusBadRequest, gin.H{"error": "Tên miền này không còn hoạt động"})
+				return
+			}
+			domain = d
+		}
 		// Ưu tiên tên miền đơn (a@domain). Nếu chỉ có wildcard thì dùng tên miền con (a@xyz.domain).
-		if name, err := h.store.GetSetting(ctx, "default_domain"); err == nil && strings.TrimSpace(name) != "" {
+		if name, err := h.store.GetSetting(ctx, "default_domain"); domain == nil && err == nil && strings.TrimSpace(name) != "" {
 			if d, err := h.store.GetDomainByName(ctx, name); err == nil && d.IsActive {
 				domain = d
 			}
@@ -207,4 +216,29 @@ func (h *QuickHandler) DeleteAll(c *gin.Context) {
 		return
 	}
 	c.Status(http.StatusNoContent)
+}
+
+// GET /public/quick/domains - các tên miền để người dùng chọn
+func (h *QuickHandler) Domains(c *gin.Context) {
+	ctx := c.Request.Context()
+	all, err := h.store.GetActiveDomains(ctx)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Không tải được danh sách tên miền"})
+		return
+	}
+	preferred, _ := h.store.GetSetting(ctx, "default_domain")
+	preferred = strings.ToLower(strings.TrimSpace(preferred))
+	out := make([]gin.H, 0, len(all))
+	for _, d := range all {
+		if !d.SupportsSingle && !d.SupportsWildcard {
+			continue
+		}
+		item := gin.H{"domain": d.BaseDomain, "single": d.SupportsSingle}
+		if d.BaseDomain == preferred {
+			out = append([]gin.H{item}, out...)
+		} else {
+			out = append(out, item)
+		}
+	}
+	c.JSON(http.StatusOK, gin.H{"domains": out})
 }

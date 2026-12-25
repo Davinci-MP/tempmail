@@ -11,7 +11,9 @@ const days = ref([])
 const updatedAt = ref('')
 const emails = ref([])
 const email = ref(null)
-const input = ref('')
+const input = ref('') // phần tên trước @
+const domain = ref('') // tên miền đang chọn
+const domains = ref([])
 const error = ref('')
 const busy = ref(false)
 let timer = null
@@ -69,32 +71,48 @@ async function refresh() {
   } catch (e) {
     if (addr !== address.value) return
     error.value = e.message
-    if (e.status === 404) { address.value = ''; input.value = addr }
+    if (e.status === 404) { address.value = ''; fill(addr) }
   } finally {
     loading = false
   }
 }
 
+// Tách địa chỉ ra ô tên và danh sách tên miền.
+function fill(addr) {
+  const [name, host = ''] = addr.split('@')
+  const match = domains.value.find(d => host === d.domain) || domains.value.find(d => host.endsWith(`.${d.domain}`))
+  // tên miền con: giữ nguyên địa chỉ đầy đủ trong ô tên để không mất phần con
+  input.value = match && host === match.domain ? name : addr
+  if (match) domain.value = match.domain
+}
+
+async function loadDomains() {
+  try {
+    domains.value = (await call('/domains')).domains || []
+  } catch { /* vẫn dùng được bằng địa chỉ đầy đủ */ }
+  if (!domain.value) domain.value = (domains.value.find(d => d.single) || domains.value[0])?.domain || ''
+}
+
 function use(addr) {
   address.value = addr
-  input.value = addr
+  fill(addr)
   emails.value = []
   email.value = null
   error.value = ''
   remember(addr)
 }
 
-const post = addr => call('/mailboxes', {
+const post = body => call('/mailboxes', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ address: addr }),
+  body: JSON.stringify(body),
 })
 
 async function random() {
   if (busy.value) return
   busy.value = true
   try {
-    use((await post('')).address)
+    use((await post({ domain: domain.value })).address)
   } catch (e) {
     error.value = e.message
   } finally {
@@ -106,14 +124,20 @@ async function random() {
 async function load() {
   let addr = input.value.trim().toLowerCase()
   if (!addr || busy.value) return
-  if (!addr.includes('@') && address.value) addr += `@${address.value.split('@')[1]}`
+  if (!addr.includes('@')) {
+    const picked = domains.value.find(d => d.domain === domain.value)
+    if (!picked) { error.value = 'Hãy chọn tên miền'; return }
+    // tên miền chỉ có đa tầng: thêm một tên miền con ngẫu nhiên
+    const host = picked.single ? picked.domain : `${Math.random().toString(36).slice(2, 8).padEnd(6, '0')}.${picked.domain}`
+    addr = `${addr}@${host}`
+  }
   busy.value = true
   try {
     try {
       await withAddress('/emails', addr)
     } catch (e) {
       if (e.status !== 404) throw e
-      addr = (await post(addr)).address
+      addr = (await post({ address: addr })).address
     }
     use(addr)
     await refresh()
@@ -168,9 +192,10 @@ const when = d => new Date(d).toLocaleString('sv-SE', { timeZone: 'Asia/Ho_Chi_M
 
 onMounted(async () => {
   loadStats()
+  await loadDomains()
   let saved = ''
   try { saved = localStorage.getItem(STORE) || '' } catch { /* bỏ qua */ }
-  if (saved) { input.value = saved; await load() } else await random()
+  if (saved) { fill(saved); input.value = saved; await load() } else await random()
   timer = setInterval(() => {
     if (document.hidden) return
     tick += 1
@@ -195,9 +220,13 @@ onBeforeUnmount(() => clearInterval(timer))
         <h1>Hộp thư tạm thời</h1>
         <p>Tạo địa chỉ trong một giây, nhận mã xác thực ngay tại đây.</p>
         <form class="compose" @submit.prevent="load">
-          <input v-model="input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ten-cua-ban" aria-label="Địa chỉ email">
+          <input v-model="input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="nhap-ten-cua-ban" aria-label="Tên hộp thư">
+          <select v-model="domain" @change="input = input.split('@')[0]" :disabled="!domains.length" aria-label="Tên miền">
+            <option v-for="d in domains" :key="d.domain" :value="d.domain">@{{ d.single ? '' : '*.' }}{{ d.domain }}</option>
+          </select>
           <button type="submit" class="btn2 go" :disabled="busy">Load <ArrowRight aria-hidden="true" /></button>
         </form>
+        <p v-if="address" class="current">{{ address }}</p>
         <div class="actions">
           <button type="button" class="btn2" :disabled="!address" @click="copy(address, 'Đã sao chép địa chỉ', 'addr')">
             <component :is="copied === 'addr' ? Check : Copy" aria-hidden="true" />Copy
@@ -300,6 +329,8 @@ small { font-size: 12px; color: var(--muted); }
 .compose:focus-within { border-color: rgba(91, 140, 255, .6); }
 .compose input { flex: 1; min-width: 0; padding: 0 12px; border: 0; background: transparent; color: var(--text); font: 500 16px ui-monospace, SFMono-Regular, Consolas, monospace; }
 .compose input:focus { outline: none; }
+.compose select { max-width: 45%; padding: 0 10px; border: 1px solid var(--line); border-radius: 11px; background: #1c1f2b; color: var(--text); font: 600 14px inherit; font-family: inherit; cursor: pointer; }
+.current { margin: 14px 0 0; color: var(--a); font: 600 15px ui-monospace, SFMono-Regular, Consolas, monospace; overflow-wrap: anywhere; }
 .actions { display: flex; justify-content: center; gap: 10px; margin-top: 12px; }
 .btn2 { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 0 18px; border: 1px solid var(--line); border-radius: 11px; background: rgba(255, 255, 255, .05); color: var(--text); font-weight: 600; transition: background .15s, transform .15s; }
 .btn2:not(:disabled):hover { background: rgba(255, 255, 255, .11); transform: translateY(-1px); }
@@ -346,6 +377,9 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8p
 
 @media (max-width: 820px) {
   .mail { grid-template-columns: 1fr; }
+  .compose { flex-wrap: wrap; }
+  .compose input { flex-basis: 100%; min-height: 42px; }
+  .compose select { flex: 1; max-width: none; min-height: 42px; }
   .panel { min-height: 300px; }
   .list { max-height: 380px; }
   .stats { grid-template-columns: 1fr 1fr; }

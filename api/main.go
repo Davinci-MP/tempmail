@@ -142,6 +142,7 @@ func main() {
 		public.POST("/quick/mailboxes", middleware.RateLimitByIP(rdb, "quick-new", 10, 60), quickH.Create)
 		quickRead := middleware.RateLimitByIP(rdb, "quick-read", 120, 60)
 		public.GET("/quick/emails", quickRead, quickH.List)
+		public.GET("/quick/domains", quickRead, quickH.Domains)
 		public.GET("/quick/emails/:id", quickRead, quickH.Get)
 		public.DELETE("/quick/emails", quickRead, quickH.DeleteAll)
 		public.DELETE("/quick/emails/:id", quickRead, quickH.Delete)
