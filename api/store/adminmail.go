@@ -5,6 +5,8 @@ import (
 	"strings"
 	"time"
 
+	"tempmail/model"
+
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -19,22 +21,47 @@ type AdminMailbox struct {
 	EmailCount  int       `json:"email_count"`
 }
 
+// likePattern coi ký tự đại diện trong ô tìm kiếm là ký tự thường.
+func likePattern(q string) string {
+	return "%" + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(strings.TrimSpace(q)) + "%"
+}
+
+// emailMatches so khớp tiêu đề, người gửi và phần chữ của thư (bỏ thẻ HTML).
+func emailMatches(param string) string {
+	return `(e.subject ILIKE ` + param + ` OR e.sender ILIKE ` + param + ` OR
+		(CASE WHEN e.body_text <> '' THEN e.body_text
+		      ELSE regexp_replace(e.body_html, '<[^>]*>', ' ', 'g') END) ILIKE ` + param + `)`
+}
+
+// AdminListEmails liệt kê thư của một hộp, chỉ giữ thư khớp msg nếu có.
+func (s *Store) AdminListEmails(ctx context.Context, mailboxID uuid.UUID, msg string) ([]model.EmailSummary, error) {
+	rows, err := s.pool.Query(ctx,
+		`SELECT e.id, e.sender, e.subject, e.size_bytes, e.received_at FROM emails e
+		 WHERE e.mailbox_id = $1 AND ($2 = '%%' OR `+emailMatches("$2")+`)
+		 ORDER BY e.received_at DESC LIMIT 100`,
+		mailboxID, likePattern(msg))
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[model.EmailSummary])
+}
+
 // AdminListMailboxes liệt kê hộp thư còn hạn của mọi tài khoản, mới nhất trước.
-func (s *Store) AdminListMailboxes(ctx context.Context, q string, page, size int) ([]AdminMailbox, int, error) {
-	// ký tự đại diện trong ô tìm kiếm được hiểu là ký tự thường
-	pattern := "%" + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(strings.TrimSpace(q)) + "%"
-	const from = ` FROM mailboxes m JOIN accounts a ON a.id = m.account_id
-		WHERE m.expires_at > NOW() AND (m.full_address ILIKE $1 OR a.username ILIKE $1)`
+func (s *Store) AdminListMailboxes(ctx context.Context, q, msg string, page, size int) ([]AdminMailbox, int, error) {
+	pattern, content := likePattern(q), likePattern(msg)
+	from := ` FROM mailboxes m JOIN accounts a ON a.id = m.account_id
+		WHERE m.expires_at > NOW() AND (m.full_address ILIKE $1 OR a.username ILIKE $1)
+		AND ($2 = '%%' OR EXISTS (SELECT 1 FROM emails e WHERE e.mailbox_id = m.id AND ` + emailMatches("$2") + `))`
 
 	var total int
-	if err := s.pool.QueryRow(ctx, `SELECT COUNT(*)`+from, pattern).Scan(&total); err != nil {
+	if err := s.pool.QueryRow(ctx, `SELECT COUNT(*)`+from, pattern, content).Scan(&total); err != nil {
 		return nil, 0, err
 	}
 	rows, err := s.pool.Query(ctx,
 		`SELECT m.id, m.full_address, a.username, m.created_at, m.expires_at,
 		        (SELECT COUNT(*) FROM emails e WHERE e.mailbox_id = m.id)::INT`+from+
-			` ORDER BY m.created_at DESC, m.id LIMIT $2 OFFSET $3`,
-		pattern, size, (page-1)*size)
+			` ORDER BY m.created_at DESC, m.id LIMIT $3 OFFSET $4`,
+		pattern, content, size, (page-1)*size)
 	if err != nil {
 		return nil, 0, err
 	}

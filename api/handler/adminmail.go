@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"tempmail/store"
 
@@ -23,17 +24,22 @@ func NewAdminMailHandler(s *store.Store) *AdminMailHandler {
 
 const adminMailPageSize = 50
 
-// GET /api/admin/mailboxes?q=&page=
+// searchTerm lấy từ khóa từ query, giới hạn độ dài.
+func searchTerm(c *gin.Context, key string) string {
+	v := c.Query(key)
+	if len(v) > 320 {
+		v = v[:320]
+	}
+	return strings.ToValidUTF8(v, "")
+}
+
+// GET /api/admin/mailboxes?q=&msg=&page=
 func (h *AdminMailHandler) List(c *gin.Context) {
 	page, _ := strconv.Atoi(c.Query("page"))
 	if page < 1 || page > 100000 {
 		page = 1
 	}
-	q := c.Query("q")
-	if len(q) > 320 {
-		q = q[:320]
-	}
-	list, total, err := h.store.AdminListMailboxes(c.Request.Context(), q, page, adminMailPageSize)
+	list, total, err := h.store.AdminListMailboxes(c.Request.Context(), searchTerm(c, "q"), searchTerm(c, "msg"), page, adminMailPageSize)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Không tải được danh sách hộp thư"})
 		return
@@ -48,7 +54,7 @@ func (h *AdminMailHandler) Emails(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Mã hộp thư không hợp lệ"})
 		return
 	}
-	emails, _, err := h.store.ListEmails(c.Request.Context(), id, 1, 100)
+	emails, err := h.store.AdminListEmails(c.Request.Context(), id, searchTerm(c, "msg"))
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Không tải được thư"})
 		return

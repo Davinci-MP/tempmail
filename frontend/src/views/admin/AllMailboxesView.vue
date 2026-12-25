@@ -13,6 +13,7 @@ const total = ref(0)
 const page = ref(1)
 const size = ref(50)
 const q = ref('')
+const msg = ref('') // lọc theo nội dung thư
 const loading = ref(false)
 const error = ref('')
 const box = ref(null) // hộp thư đang mở
@@ -40,7 +41,7 @@ async function load(p = page.value) {
   const mine = ++seq
   loading.value = true
   try {
-    const d = await call(`?page=${p}&q=${encodeURIComponent(q.value.trim())}`)
+    const d = await call(`?page=${p}&q=${encodeURIComponent(q.value.trim())}&msg=${encodeURIComponent(msg.value.trim())}`)
     if (mine !== seq) return
     rows.value = d.data || []
     total.value = d.total
@@ -67,7 +68,7 @@ async function openBox(m) {
   email.value = null
   boxLoading.value = true
   try {
-    const d = await call(`/${m.id}/emails`)
+    const d = await call(`/${m.id}/emails?msg=${encodeURIComponent(msg.value.trim())}`)
     if (box.value?.id !== m.id) return
     emails.value = d.data || []
     if (emails.value.length) await openEmail(emails.value[0].id)
@@ -121,6 +122,7 @@ onBeforeUnmount(() => clearTimeout(debounce))
   </PageHeader>
 
   <input v-model="q" class="inp search" type="search" placeholder="Tìm theo địa chỉ hoặc tài khoản" aria-label="Tìm hộp thư" @input="search">
+  <input v-model="msg" class="inp search" type="search" placeholder="Lọc theo nội dung thư: tiêu đề, người gửi, mã…" aria-label="Lọc theo nội dung thư" @input="search">
   <p v-if="error" class="err-t" role="alert">{{ error }}</p>
 
   <section class="card">
@@ -155,8 +157,9 @@ onBeforeUnmount(() => clearTimeout(debounce))
 
   <BaseModal :open="!!box" :title="box?.full_address || ''" :icon="Inbox" @close="box = null">
     <p v-if="boxLoading" class="muted">Đang tải…</p>
-    <p v-else-if="!emails.length" class="muted">Hộp thư này chưa có thư.</p>
+    <p v-else-if="!emails.length" class="muted">{{ msg.trim() ? 'Không có thư khớp bộ lọc.' : 'Hộp thư này chưa có thư.' }}</p>
     <template v-else>
+      <p v-if="msg.trim()" class="small muted">Chỉ hiện thư khớp “{{ msg.trim() }}”</p>
       <div class="mails">
         <button v-for="e in emails" :key="e.id" type="button" class="mail-row" :class="{ on: e.id === email?.id }" @click="openEmail(e.id)">
           <strong>{{ e.subject || '(Không có tiêu đề)' }}</strong>
@@ -172,7 +175,7 @@ onBeforeUnmount(() => clearTimeout(debounce))
 </template>
 
 <style scoped>
-.search { max-width: 360px; margin-bottom: 12px; }
+.search { max-width: 360px; margin: 0 12px 12px 0; }
 .pad { padding: 20px; }
 .link { border: 0; background: none; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; text-align: left; }
 .mails { display: flex; flex-direction: column; max-height: 180px; overflow-y: auto; margin-bottom: 12px; }
