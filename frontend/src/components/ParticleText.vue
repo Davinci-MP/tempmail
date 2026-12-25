@@ -1,6 +1,8 @@
 <script setup>
 // Chữ ghép từ hạt vuông: rê chuột thì hạt bị đẩy ra rồi tự gom về.
 import { onBeforeUnmount, onMounted, ref } from 'vue'
+// Phông rộng, hình học (giấy phép OFL), đóng gói kèm trang nên không gọi CDN
+import '@fontsource/unbounded/latin-800.css'
 
 const props = defineProps({ text: { type: String, required: true } })
 const canvas = ref(null)
@@ -22,7 +24,7 @@ function build() {
   ctx.setTransform(1, 0, 0, 1, 0, 0)
   ctx.clearRect(0, 0, el.width, el.height)
   // vẽ chữ một lần để lấy mẫu vị trí các hạt
-  const font = size => `900 ${size}px Inter, "Arial Black", Arial, sans-serif`
+  const font = size => `800 ${size}px Unbounded, "Arial Black", Arial, sans-serif`
   ctx.font = font(100)
   const size = Math.min(height * 0.95, (width * 0.94 * 100) / ctx.measureText(props.text).width)
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
@@ -32,7 +34,7 @@ function build() {
   ctx.fillStyle = '#fff'
   ctx.fillText(props.text, width / 2, height / 2)
   const data = ctx.getImageData(0, 0, el.width, el.height).data
-  const gap = width < 520 ? 4 : 5
+  const gap = width < 520 ? 3 : 4
   dots = []
   for (let y = 0; y < height; y += gap) {
     for (let x = 0; x < width; x += gap) {
@@ -42,7 +44,7 @@ function build() {
         hx: x, hy: y, vx: 0, vy: 0,
         x: still ? x : x + (Math.random() - 0.5) * 120,
         y: still ? y : y + (Math.random() - 0.5) * 120,
-        s: 1.4 + Math.random() * 1.6,
+        s: (width < 520 ? 0.9 : 1.2) + Math.random() * 1.3,
         c: r < 0.72 ? 0 : r < 0.9 ? 1 : 2,
       })
     }
@@ -86,7 +88,8 @@ function move(e) {
 function leave() { mouse = { x: -999, y: -999 }; wake() }
 
 onMounted(async () => {
-  await document.fonts?.ready
+  // chờ phông tải xong rồi mới lấy mẫu chữ
+  await document.fonts?.load('800 100px Unbounded').catch(() => {})
   if (!canvas.value) return
   observer = new ResizeObserver(() => { if (canvas.value.clientWidth !== width) build() })
   observer.observe(canvas.value)
