@@ -44,6 +44,18 @@ const routes = [
   },
 ]
 
+// "/" là trang nhận mail công khai, khu đăng nhập và quản lý nằm dưới "/admin".
+// Sửa bằng code thay vì sửa từng dòng route để không đụng các tiêu đề đã dịch.
+const panel = routes.find(r => r.path === '/')
+panel.path = '/admin'
+panel.children.forEach(r => { r.path = r.path.replace(/^admin\//, 'system/') })
+routes.find(r => r.name === 'login').path = '/admin/login'
+routes.unshift({ path: '/', name: 'quick', component: () => import('./views/QuickView.vue'), meta: { public: true, title: 'Nhận mail nhanh' } })
+routes.push(
+  { path: '/login', redirect: to => ({ path: '/admin/login', query: to.query }) },
+  { path: '/:pathMatch(.*)*', redirect: '/' },
+)
+
 export const router = createRouter({
   history: createWebHistory(),
   routes,

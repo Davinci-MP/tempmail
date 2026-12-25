@@ -135,7 +135,7 @@ func (h *LinuxDOHandler) Callback(c *gin.Context) {
 	c.String(http.StatusOK, fmt.Sprintf(`<!doctype html><html><body><script>
 localStorage.setItem('tm_apikey', %s);
 localStorage.setItem('tm_account', JSON.stringify(%s));
-location.replace('/');
+location.replace('/admin');
 </script></body></html>`, string(apiKeyJSON), string(accountJSON)))
 }
 

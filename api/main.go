@@ -134,6 +134,12 @@ func main() {
 		public.POST("/key-login", middleware.RateLimitByIP(rdb, "key-login", 30, 60), accountH.KeyLogin)
 		public.POST("/register", middleware.RateLimitByIP(rdb, "register", 20, 60), registerH.Register)
 		public.GET("/stats", statsH.Get)
+		// Trang "Nhận mail nhanh": không cần đăng nhập, giới hạn theo IP
+		quickH := handler.NewQuickHandler(db)
+		public.POST("/quick/mailboxes", middleware.RateLimitByIP(rdb, "quick-new", 10, 60), quickH.Create)
+		quickRead := middleware.RateLimitByIP(rdb, "quick-read", 120, 60)
+		public.GET("/quick/emails", quickRead, quickH.List)
+		public.GET("/quick/emails/:id", quickRead, quickH.Get)
 		public.GET("/auth/linuxdo", linuxDOH.Start)
 		public.GET("/auth/linuxdo/callback", linuxDOH.Callback)
 		public.GET("/auth/github", gitHubH.Start)
