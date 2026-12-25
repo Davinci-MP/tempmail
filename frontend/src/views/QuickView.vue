@@ -87,10 +87,25 @@ function fill(addr) {
 }
 
 async function loadDomains() {
+  let ok = false
   try {
     domains.value = (await call('/domains')).domains || []
+    ok = true
   } catch { /* vẫn dùng được bằng địa chỉ đầy đủ */ }
   if (!domain.value) domain.value = (domains.value.find(d => d.single) || domains.value[0])?.domain || ''
+  return ok
+}
+
+// Địa chỉ đã nhớ thuộc tên miền đã gỡ và không còn mở được thì bỏ đi.
+async function isStale(addr) {
+  const host = addr.split('@')[1] || ''
+  if (domains.value.some(d => host === d.domain || host.endsWith(`.${d.domain}`))) return false
+  try {
+    await withAddress('/emails', addr)
+    return false
+  } catch (e) {
+    return e.status === 404
+  }
 }
 
 function use(addr) {
@@ -192,9 +207,10 @@ const when = d => new Date(d).toLocaleString('sv-SE', { timeZone: 'Asia/Ho_Chi_M
 
 onMounted(async () => {
   loadStats()
-  await loadDomains()
+  const listed = await loadDomains()
   let saved = ''
   try { saved = localStorage.getItem(STORE) || '' } catch { /* bỏ qua */ }
+  if (saved && listed && await isStale(saved)) { saved = ''; remember('') }
   if (saved) { fill(saved); input.value = saved; await load() } else await random()
   timer = setInterval(() => {
     if (document.hidden) return
