@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { Check, Copy, Inbox, Mail, MailOpen, Shuffle, Trash2, X, ArrowRight } from '@lucide/vue'
 import { copyText } from '../composables/feedback'
+import ParticleText from '../components/ParticleText.vue'
 import { extractOtp, htmlToText } from '../utils/otp'
 
 const STORE = 'quick-address'
@@ -154,6 +155,14 @@ async function copy(text, message, key) {
 const initial = sender => (String(sender || '').replace(/^[^\p{L}\p{N}]+/u, '')[0] || '?').toUpperCase()
 const hue = sender => [...String(sender || '')].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7)
 
+// Quầng sáng đi theo chuột
+function glow(e) {
+  const el = e.currentTarget
+  const box = el.getBoundingClientRect()
+  el.style.setProperty('--mx', `${e.clientX - box.left}px`)
+  el.style.setProperty('--my', `${e.clientY - box.top}px`)
+}
+
 const num = n => Number(n || 0).toLocaleString('en-US')
 const when = d => new Date(d).toLocaleString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' })
 
@@ -173,7 +182,8 @@ onBeforeUnmount(() => clearInterval(timer))
 </script>
 
 <template>
-  <main id="main" class="q">
+  <main id="main" class="q" @pointermove.passive="glow">
+    <div class="glow" aria-hidden="true" />
     <div class="wrap">
       <header class="top">
         <div class="brand"><span class="logo"><Mail aria-hidden="true" /></span>VexTech <em>Mail</em></div>
@@ -181,6 +191,7 @@ onBeforeUnmount(() => clearInterval(timer))
       </header>
 
       <section class="hero">
+        <ParticleText text="VEXTECH" />
         <h1>Hộp thư tạm thời</h1>
         <p>Tạo địa chỉ trong một giây, nhận mã xác thực ngay tại đây.</p>
         <form class="compose" @submit.prevent="load">
@@ -266,6 +277,8 @@ onBeforeUnmount(() => clearInterval(timer))
 .q { --bg: #0a0b10; --panel: rgba(22, 24, 34, .82); --line: rgba(255, 255, 255, .08); --text: #eef0f6; --muted: #8c91a6; --a: #2ee6b6; --b: #5b8cff;
   min-height: 100vh; box-sizing: border-box; padding: 20px 16px 32px; color: var(--text);
   background: radial-gradient(900px 420px at 50% -80px, rgba(91, 140, 255, .22), transparent 70%), radial-gradient(600px 360px at 85% 10%, rgba(46, 230, 182, .12), transparent 70%), var(--bg); }
+.q { position: relative; isolation: isolate; }
+.glow { position: absolute; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(340px circle at var(--mx, -400px) var(--my, -400px), rgba(46, 230, 182, .13), transparent 70%); }
 .wrap { max-width: 1080px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
 svg { width: 16px; height: 16px; flex: none; }
 button { font: inherit; cursor: pointer; }
@@ -281,7 +294,7 @@ small { font-size: 12px; color: var(--muted); }
 .live i { width: 7px; height: 7px; border-radius: 50%; background: var(--a); box-shadow: 0 0 10px var(--a); }
 
 .hero { text-align: center; padding: 16px 0 4px; }
-.hero h1 { margin: 0; font-size: clamp(26px, 4vw, 38px); letter-spacing: -.5px; color: var(--text); }
+.hero h1 { margin: 4px 0 0; font-size: clamp(20px, 3vw, 28px); letter-spacing: -.5px; color: var(--text); }
 .hero > p { margin: 8px 0 20px; color: var(--muted); }
 .compose { display: flex; gap: 8px; max-width: 640px; margin: 0 auto; padding: 8px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); box-shadow: 0 20px 50px rgba(0, 0, 0, .35); }
 .compose:focus-within { border-color: rgba(91, 140, 255, .6); }
