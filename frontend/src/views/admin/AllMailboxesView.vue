@@ -159,15 +159,14 @@ onBeforeUnmount(() => clearTimeout(debounce))
     </template>
   </PageHeader>
 
-  <input v-model="q" class="inp search" type="search" placeholder="Tìm theo địa chỉ hoặc tài khoản" aria-label="Tìm hộp thư" @input="search">
-  <input v-model="msg" class="inp search" type="search" placeholder="Lọc theo nội dung thư: tiêu đề, người gửi, mã…" aria-label="Lọc theo nội dung thư" @input="search">
-  <select v-model="domainId" class="inp search" aria-label="Lọc theo tên miền" @change="load(1)">
-    <option value="">Mọi tên miền</option>
-    <option v-for="d in domains" :key="d.id" :value="d.id">{{ d.base_domain || d.domain }}</option>
-  </select>
-  <button v-if="domainId" type="button" class="btn btn-secondary bulk" :disabled="deleting" @click="removeDomain">
-    <Trash2 aria-hidden="true" />Xóa tất cả hộp thư của tên miền này
-  </button>
+  <div class="filters">
+    <input v-model="q" class="inp" type="search" placeholder="Địa chỉ hoặc tài khoản" aria-label="Tìm hộp thư" @input="search">
+    <input v-model="msg" class="inp" type="search" placeholder="Nội dung thư: tiêu đề, người gửi, mã…" aria-label="Lọc theo nội dung thư" @input="search">
+    <select v-model="domainId" class="inp" aria-label="Lọc theo tên miền" @change="load(1)">
+      <option value="">Mọi tên miền</option>
+      <option v-for="d in domains" :key="d.id" :value="d.id">{{ d.base_domain || d.domain }}</option>
+    </select>
+  </div>
   <p v-if="error" class="err-t" role="alert">{{ error }}</p>
 
   <section class="card">
@@ -200,6 +199,12 @@ onBeforeUnmount(() => clearTimeout(debounce))
     </div>
   </section>
 
+  <div v-if="domainId" class="danger-corner">
+    <button type="button" class="bulk" :disabled="deleting" @click="removeDomain">
+      <Trash2 aria-hidden="true" />Xóa tất cả thư của tên miền này
+    </button>
+  </div>
+
   <BaseModal :open="!!box" :title="box?.full_address || ''" :icon="Inbox" @close="box = null">
     <p v-if="boxLoading" class="muted">Đang tải…</p>
     <p v-else-if="!emails.length" class="muted">{{ msg.trim() ? 'Không có thư khớp bộ lọc.' : 'Hộp thư này chưa có thư.' }}</p>
@@ -220,8 +225,14 @@ onBeforeUnmount(() => clearTimeout(debounce))
 </template>
 
 <style scoped>
-.search { max-width: 360px; margin: 0 12px 12px 0; }
-.bulk { margin-bottom: 12px; color: #c0392b; }
+.filters { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+.filters > * { flex: 1 1 200px; width: auto; min-width: 0; }
+.filters select { flex: 0 1 220px; }
+.danger-corner { display: flex; justify-content: flex-end; margin-top: 28px; }
+.bulk { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid transparent; border-radius: 8px; background: none; color: #c0392b; font-size: 12px; cursor: pointer; opacity: .75; }
+.bulk:hover:not(:disabled) { opacity: 1; border-color: currentColor; }
+.bulk:disabled { cursor: default; opacity: .4; }
+.bulk svg { width: 14px; height: 14px; }
 .pad { padding: 20px; }
 .link { border: 0; background: none; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; text-align: left; }
 .mails { display: flex; flex-direction: column; max-height: 180px; overflow-y: auto; margin-bottom: 12px; }
