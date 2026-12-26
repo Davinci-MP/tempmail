@@ -249,7 +249,7 @@ onBeforeUnmount(() => clearInterval(timer))
           <button type="button" class="btn2" :disabled="!address" @click="copy(address, 'Đã sao chép địa chỉ', 'addr')">
             <component :is="copied === 'addr' ? Check : Copy" aria-hidden="true" />Copy
           </button>
-          <button type="button" class="btn2" :disabled="busy" @click="random"><Shuffle aria-hidden="true" />Random</button>
+          <button type="button" class="btn2" :disabled="busy" @click="random"><Shuffle aria-hidden="true" />Lấy Mail Random</button>
         </div>
         <p v-if="error" class="err" role="alert">{{ error }}</p>
       </section>
@@ -264,7 +264,7 @@ onBeforeUnmount(() => clearInterval(timer))
             <div v-if="!emails.length" class="empty">
               <span class="ring"><Inbox aria-hidden="true" /></span>
               <b>{{ address ? 'Đang chờ thư đến' : 'Chưa có hộp thư' }}</b>
-              <small>{{ address ? 'Thư mới sẽ tự hiện sau vài giây' : 'Bấm Random để tạo mới, hoặc dán địa chỉ cũ rồi bấm Load' }}</small>
+              <small>{{ address ? 'Thư mới sẽ tự hiện sau vài giây' : 'Bấm Lấy Mail Random để tạo mới, hoặc dán địa chỉ cũ rồi bấm Load' }}</small>
             </div>
             <div v-for="e in emails" :key="e.id" class="item" :class="{ on: e.id === email?.id }">
               <button type="button" class="open" @click="open(e.id)">
@@ -315,7 +315,7 @@ onBeforeUnmount(() => clearInterval(timer))
       <section class="about">
         <h2>Email tạm thời MailBM888 dùng thế nào?</h2>
         <ol>
-          <li>Bấm <b>Random</b> để lấy địa chỉ mới, hoặc nhập tên bạn muốn (hay dán địa chỉ cũ) rồi bấm <b>Load</b>.</li>
+          <li>Bấm <b>Lấy Mail Random</b> để lấy địa chỉ mới, hoặc nhập tên bạn muốn (hay dán địa chỉ cũ) rồi bấm <b>Load</b>.</li>
           <li>Khi địa chỉ đã hiện trên trang, bấm <b>Copy</b> và dán vào nơi cần đăng ký.</li>
           <li>Thư và mã xác nhận tự hiện ở hộp thư sau vài giây.</li>
         </ol>
