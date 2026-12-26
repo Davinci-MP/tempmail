@@ -212,9 +212,8 @@ onMounted(async () => {
   let saved = ''
   try { saved = localStorage.getItem(STORE) || '' } catch { /* bỏ qua */ }
   if (saved && listed && await isStale(saved)) { saved = ''; remember('') }
+  // Khách mới thấy ô trống: chỉ tạo hộp khi bấm Random hoặc Load.
   if (saved) { fill(saved); input.value = saved; await load() }
-  // Robot tìm kiếm mở trang thì không tạo hộp thư mới.
-  else if (!/bot|crawler|spider|Google-InspectionTool/i.test(navigator.userAgent)) await random()
   timer = setInterval(() => {
     if (document.hidden) return
     tick += 1
@@ -239,7 +238,7 @@ onBeforeUnmount(() => clearInterval(timer))
         <h1>Hộp thư tạm thời</h1>
         <p>Tạo địa chỉ trong một giây, nhận mã xác thực ngay tại đây.</p>
         <form class="compose" @submit.prevent="load">
-          <input v-model="input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="nhap-ten-cua-ban" aria-label="Tên hộp thư">
+          <input v-model="input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Nhập tên hoặc dán địa chỉ cũ" aria-label="Tên hộp thư">
           <select v-model="domain" @change="input = input.split('@')[0]" :disabled="!domains.length" aria-label="Tên miền">
             <option v-for="d in domains" :key="d.domain" :value="d.domain">@{{ d.single ? '' : '*.' }}{{ d.domain }}</option>
           </select>
@@ -264,8 +263,8 @@ onBeforeUnmount(() => clearInterval(timer))
           <div class="scroll">
             <div v-if="!emails.length" class="empty">
               <span class="ring"><Inbox aria-hidden="true" /></span>
-              <b>Đang chờ thư đến</b>
-              <small>Thư mới sẽ tự hiện sau vài giây</small>
+              <b>{{ address ? 'Đang chờ thư đến' : 'Chưa có hộp thư' }}</b>
+              <small>{{ address ? 'Thư mới sẽ tự hiện sau vài giây' : 'Bấm Random để tạo mới, hoặc dán địa chỉ cũ rồi bấm Load' }}</small>
             </div>
             <div v-for="e in emails" :key="e.id" class="item" :class="{ on: e.id === email?.id }">
               <button type="button" class="open" @click="open(e.id)">
@@ -316,7 +315,7 @@ onBeforeUnmount(() => clearInterval(timer))
       <section class="about">
         <h2>Email tạm thời MailBM888 dùng thế nào?</h2>
         <ol>
-          <li>Bấm <b>Random</b> để lấy địa chỉ mới, hoặc nhập tên bạn muốn rồi bấm <b>Load</b>.</li>
+          <li>Bấm <b>Random</b> để lấy địa chỉ mới, hoặc nhập tên bạn muốn (hay dán địa chỉ cũ) rồi bấm <b>Load</b>.</li>
           <li>Khi địa chỉ đã hiện trên trang, bấm <b>Copy</b> và dán vào nơi cần đăng ký.</li>
           <li>Thư và mã xác nhận tự hiện ở hộp thư sau vài giây.</li>
         </ol>
