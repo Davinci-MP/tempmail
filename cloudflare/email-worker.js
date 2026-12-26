@@ -1,6 +1,6 @@
 // Cloudflare Email Worker: chuyển thư đến về máy chủ TempMail qua HTTPS.
 // Cần một biến bí mật (Secret) tên INBOUND_KEY, trùng với INBOUND_KEY trong .env.
-const ENDPOINT = 'https://mail.vextech.vn/public/inbound'
+const ENDPOINT = 'https://mailbm888.com/public/inbound'
 
 export default {
   async email(message, env) {
