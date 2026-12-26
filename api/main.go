@@ -404,6 +404,9 @@ func main() {
 				if ctx.Err() != nil {
 					return
 				}
+				if handler.ViaCloudflare(ctx, d.Domain) {
+					continue
+				}
 				matched, details, mxStatus := store.CheckDomainMXDetails(ctx, d.Domain, serverIP)
 				supportsSingle, supportsWildcard := store.DomainCapabilitiesFromMX(details)
 				if err := db.UpdateDomainCapabilities(ctx, d.ID, supportsSingle, supportsWildcard); err != nil {

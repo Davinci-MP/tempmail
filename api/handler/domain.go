@@ -371,6 +371,18 @@ func (h *DomainHandler) RefreshMX(c *gin.Context) {
 			})
 			continue
 		}
+		if ViaCloudflare(ctx, domain.Domain) {
+			results = append(results, gin.H{
+				"id":                domain.ID,
+				"domain":            domain.Domain,
+				"supports_single":   domain.SupportsSingle,
+				"supports_wildcard": domain.SupportsWildcard,
+				"is_active":         domain.IsActive,
+				"mx_status":         "Nhận thư qua Cloudflare",
+				"mx_details":        []store.MXCheckDetail{},
+			})
+			continue
+		}
 		_, mxDetails, mxStatus := store.CheckDomainMXDetails(ctx, domain.Domain, serverIP)
 		supportsSingle, supportsWildcard := store.DomainCapabilitiesFromMX(mxDetails)
 		if err := h.store.UpdateDomainCapabilities(ctx, domain.ID, supportsSingle, supportsWildcard); err != nil {
