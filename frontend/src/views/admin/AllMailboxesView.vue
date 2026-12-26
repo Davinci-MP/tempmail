@@ -1,8 +1,9 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { ChevronLeft, ChevronRight, Inbox, RefreshCw, Trash2 } from '@lucide/vue'
+import { ChevronLeft, ChevronRight, Inbox, Layers, RefreshCw, Trash2 } from '@lucide/vue'
 import PageHeader from '../../components/ui/PageHeader.vue'
 import BaseModal from '../../components/ui/BaseModal.vue'
+import BulkCreateModal from './BulkCreateModal.vue'
 import { confirm, toast } from '../../composables/feedback'
 import { useSession } from '../../stores/session'
 import { htmlToText } from '../../utils/otp'
@@ -17,6 +18,7 @@ const msg = ref('') // lọc theo nội dung thư
 const domains = ref([])
 const domainId = ref('')
 const deleting = ref(false)
+const bulkOpen = ref(false)
 const loading = ref(false)
 const error = ref('')
 const box = ref(null) // hộp thư đang mở
@@ -153,6 +155,9 @@ onBeforeUnmount(() => clearTimeout(debounce))
 <template>
   <PageHeader title="Tất cả hộp thư" :sub="`${total} hộp thư còn hạn`">
     <template #actions>
+      <button type="button" class="btn btn-primary" @click="bulkOpen = true">
+        <Layers aria-hidden="true" />Tạo hàng loạt
+      </button>
       <button type="button" class="btn btn-secondary" :disabled="loading" @click="load()">
         <RefreshCw :class="{ spin: loading }" aria-hidden="true" />Làm mới
       </button>
@@ -204,6 +209,8 @@ onBeforeUnmount(() => clearTimeout(debounce))
       <Trash2 aria-hidden="true" />Xóa tất cả thư của tên miền này
     </button>
   </div>
+
+  <BulkCreateModal :open="bulkOpen" :domains="domains" @close="bulkOpen = false" @created="load(1)" />
 
   <BaseModal :open="!!box" :title="box?.full_address || ''" :icon="Inbox" @close="box = null">
     <p v-if="boxLoading" class="muted">Đang tải…</p>
