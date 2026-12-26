@@ -206,13 +206,15 @@ const num = n => Number(n || 0).toLocaleString('en-US')
 const when = d => new Date(d).toLocaleString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' })
 
 onMounted(async () => {
-  document.title = 'MailBM888 · Hộp thư tạm thời'
+  document.title = 'MailBM888 - Mail tạm thời, nhận mã xác nhận miễn phí'
   loadStats()
   const listed = await loadDomains()
   let saved = ''
   try { saved = localStorage.getItem(STORE) || '' } catch { /* bỏ qua */ }
   if (saved && listed && await isStale(saved)) { saved = ''; remember('') }
-  if (saved) { fill(saved); input.value = saved; await load() } else await random()
+  if (saved) { fill(saved); input.value = saved; await load() }
+  // Robot tìm kiếm mở trang thì không tạo hộp thư mới.
+  else if (!/bot|crawler|spider|Google-InspectionTool/i.test(navigator.userAgent)) await random()
   timer = setInterval(() => {
     if (document.hidden) return
     tick += 1
@@ -311,6 +313,17 @@ onBeforeUnmount(() => clearInterval(timer))
         </div>
       </section>
 
+      <section class="about">
+        <h2>Email tạm thời MailBM888 dùng thế nào?</h2>
+        <ol>
+          <li>Bấm <b>Random</b> để lấy địa chỉ mới, hoặc nhập tên bạn muốn rồi bấm <b>Load</b>.</li>
+          <li>Khi địa chỉ đã hiện trên trang, bấm <b>Copy</b> và dán vào nơi cần đăng ký.</li>
+          <li>Thư và mã xác nhận tự hiện ở hộp thư sau vài giây.</li>
+        </ol>
+        <p>Muốn nhận mã lần sau, hãy lưu lại địa chỉ, mở đúng địa chỉ đó trước rồi mới yêu cầu gửi mã.</p>
+        <p>Đây là hộp thư công khai: ai biết địa chỉ đều đọc được, và quản trị viên cũng xem được. Không dùng cho ngân hàng, ví, sàn giao dịch hay tài khoản quan trọng, và không dùng để lừa đảo hay gửi rác.</p>
+      </section>
+
       <footer>
         <span>Ai biết địa chỉ đều đọc được thư. Đừng dùng cho tài khoản quan trọng.</span>
         <span v-if="updatedAt">Asia/Ho_Chi_Minh · cập nhật {{ updatedAt }}</span>
@@ -386,6 +399,10 @@ iframe { width: calc(100% - 32px); flex: 1; min-height: 420px; }
 pre { padding: 18px; white-space: pre-wrap; overflow-wrap: anywhere; font-family: inherit; }
 
 .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.about { margin-top: 32px; font-size: 14px; line-height: 1.7; opacity: .75; }
+.about h2 { font-size: 18px; margin-bottom: 8px; }
+.about ol { padding-left: 20px; list-style: decimal; }
+.about p { margin-top: 8px; }
 .stat { padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); display: flex; flex-direction: column; gap: 4px; }
 .stat p { display: flex; justify-content: space-between; margin: 0; font-size: 13px; color: var(--muted); }
 .stat p b { color: var(--text); font-variant-numeric: tabular-nums; }
