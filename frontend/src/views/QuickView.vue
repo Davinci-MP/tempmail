@@ -322,6 +322,13 @@ onBeforeUnmount(() => clearInterval(timer))
         </ol>
         <p>Muốn nhận mã lần sau, hãy lưu lại địa chỉ, mở đúng địa chỉ đó trước rồi mới yêu cầu gửi mã.</p>
         <p>Đây là hộp thư công khai: ai biết địa chỉ đều đọc được, và quản trị viên cũng xem được. Không dùng cho ngân hàng, ví, sàn giao dịch hay tài khoản quan trọng, và không dùng để lừa đảo hay gửi rác.</p>
+        <h2 class="more">Bài viết hữu ích</h2>
+        <ul>
+          <li><a href="/bai-viet/mail-tam-thoi-la-gi.html">Mail tạm thời là gì? Cách dùng email tạm miễn phí</a></li>
+          <li><a href="/bai-viet/nhan-ma-xac-nhan-bang-mail-tam.html">Cách nhận mã xác nhận (OTP, code) bằng mail tạm</a></li>
+          <li><a href="/bai-viet/email-ao-mail-10-phut.html">Email ảo, mail 10 phút: khác nhau thế nào?</a></li>
+          <li><a href="/bai-viet/khi-nao-khong-nen-dung-mail-tam.html">Khi nào không nên dùng mail tạm? Lưu ý an toàn</a></li>
+        </ul>
       </section>
 
       <footer>
@@ -403,6 +410,9 @@ pre { padding: 18px; white-space: pre-wrap; overflow-wrap: anywhere; font-family
 .about h2 { font-size: 18px; margin-bottom: 8px; }
 .about ol { padding-left: 20px; list-style: decimal; }
 .about p { margin-top: 8px; }
+.about .more { margin-top: 20px; }
+.about ul { padding-left: 20px; list-style: disc; }
+.about a { color: var(--a); }
 .stat { padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); display: flex; flex-direction: column; gap: 4px; }
 .stat p { display: flex; justify-content: space-between; margin: 0; font-size: 13px; color: var(--muted); }
 .stat p b { color: var(--text); font-variant-numeric: tabular-nums; }
