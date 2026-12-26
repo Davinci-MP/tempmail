@@ -334,7 +334,7 @@ small { font-size: 12px; color: var(--muted); }
 
 .top { display: flex; justify-content: space-between; align-items: center; }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; }
-.brand em { font-style: normal; color: var(--a); margin-left: -5px; }
+.brand em { font-style: normal; color: var(--a); }
 .logo { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: linear-gradient(135deg, var(--a), var(--b)); color: #07121a; }
 .live { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 99px; font-size: 12px; color: var(--muted); }
 .live i { width: 7px; height: 7px; border-radius: 50%; background: var(--a); box-shadow: 0 0 10px var(--a); }
