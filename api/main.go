@@ -147,6 +147,12 @@ func main() {
 		public.DELETE("/quick/emails", quickRead, quickH.DeleteAll)
 		public.DELETE("/quick/emails/:id", quickRead, quickH.Delete)
 		public.GET("/quick/stats", middleware.RateLimitByIP(rdb, "quick-stats", 30, 60), quickStats.Get)
+		// Thư đến từ Cloudflare Email Worker (xác thực bằng INBOUND_KEY)
+		smtpAddr := os.Getenv("INBOUND_SMTP_ADDR")
+		if smtpAddr == "" {
+			smtpAddr = "postfix:25"
+		}
+		public.POST("/inbound", handler.Inbound(os.Getenv("INBOUND_KEY"), smtpAddr))
 		public.GET("/auth/linuxdo", linuxDOH.Start)
 		public.GET("/auth/linuxdo/callback", linuxDOH.Callback)
 		public.GET("/auth/github", gitHubH.Start)

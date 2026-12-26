@@ -206,6 +206,7 @@ const num = n => Number(n || 0).toLocaleString('en-US')
 const when = d => new Date(d).toLocaleString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' })
 
 onMounted(async () => {
+  document.title = 'MailBM888 · Hộp thư tạm thời'
   loadStats()
   const listed = await loadDomains()
   let saved = ''
@@ -227,12 +228,12 @@ onBeforeUnmount(() => clearInterval(timer))
     <div class="glow" aria-hidden="true" />
     <div class="wrap">
       <header class="top">
-        <div class="brand"><span class="logo"><Mail aria-hidden="true" /></span>VexTech <em>Mail</em></div>
+        <div class="brand"><span class="logo"><Mail aria-hidden="true" /></span><span>Mail<em>BM888</em></span></div>
         <span class="live"><i />Tự cập nhật</span>
       </header>
 
       <section class="hero">
-        <ParticleText text="VEXTECH" />
+        <ParticleText text="MAILBM888" />
         <h1>Hộp thư tạm thời</h1>
         <p>Tạo địa chỉ trong một giây, nhận mã xác thực ngay tại đây.</p>
         <form class="compose" @submit.prevent="load">

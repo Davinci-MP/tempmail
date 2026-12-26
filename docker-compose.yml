@@ -159,6 +159,7 @@ services:
       INTERNAL_API_KEY: ${INTERNAL_API_KEY:-}
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
       TRUSTED_PLATFORM: ${TRUSTED_PLATFORM:-}
+      INBOUND_KEY: ${INBOUND_KEY:-}
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:${API_PORT:-8080}/health >/dev/null || exit 1"]
       interval: 10s
